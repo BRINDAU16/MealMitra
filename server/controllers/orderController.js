@@ -95,6 +95,13 @@ export const placeOrder = async (req, res, next) => {
       const today = new Date();
       today.setHours(0, 0, 0, 0);
 
+      if (Number.isNaN(deliveryDate.getTime())) {
+        return res.status(400).json({
+          success: false,
+          message: `Invalid delivery date for ${meal.name}`,
+        });
+      }
+
       if (deliveryDate < today) {
         return res.status(400).json({
           success: false,
@@ -119,6 +126,14 @@ export const placeOrder = async (req, res, next) => {
         });
       }
 
+      // Ask the customer to review the cart if the meal price has changed.
+      if (Number(item.priceAtAdd) !== Number(meal.effectivePrice)) {
+        return res.status(409).json({
+          success: false,
+          message: `The price of ${meal.name} has changed. Please update your cart before placing the order.`,
+        });
+      }
+
       orderItems.push({
         meal: meal._id,
         mealName: meal.name,
@@ -126,7 +141,7 @@ export const placeOrder = async (req, res, next) => {
         cuisine: meal.cuisine,
         dietType: meal.dietType,
         quantity: item.quantity,
-        unitPrice: item.priceAtAdd,
+        unitPrice: meal.effectivePrice,
         deliveryDate: item.deliveryDate,
         deliverySlot: item.deliverySlot,
         specialInstructions: item.specialInstructions,

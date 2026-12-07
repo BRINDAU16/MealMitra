@@ -109,6 +109,19 @@ export const createSubscription = async (req, res, next) => {
       });
     }
 
+    let parsedBudget = null;
+
+    if (budgetPerMeal !== '' && budgetPerMeal !== undefined && budgetPerMeal !== null) {
+      parsedBudget = Number(budgetPerMeal);
+
+      if (!Number.isFinite(parsedBudget) || parsedBudget < 0) {
+        return res.status(400).json({
+          success: false,
+          message: 'Budget per meal must be a valid non-negative number.',
+        });
+      }
+    }
+
     const durationDays = {
       daily: 1,
       weekly: 7,
@@ -124,10 +137,7 @@ export const createSubscription = async (req, res, next) => {
       dietPreference,
       preferredSlots,
       preferredDays,
-      budgetPerMeal:
-        budgetPerMeal === '' || budgetPerMeal === undefined
-          ? null
-          : Number(budgetPerMeal),
+      budgetPerMeal: parsedBudget,
       startDate: parsedStartDate,
       endDate,
       status: 'active',

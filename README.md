@@ -87,7 +87,7 @@ MealMitra/
 ### 1. Clone the repository
 
 ```bash
-git clone https://github.com/BRINDAU16/MealMitra.git
+git clone https://github.com/AthenaAjeesh/MealMitra.git
 cd MealMitra
 ```
 
