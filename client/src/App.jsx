@@ -16,6 +16,7 @@ import MyOrdersPage from './pages/MyOrdersPage';
 import TrackOrderPage from './pages/TrackOrderPage';
 import SubscribePage from './pages/SubscribePage';
 import MySubscriptionsPage from './pages/MySubscriptionsPage';
+import AdminDashboardPage from './pages/AdminDashboardPage';
 
 function RoleProtectedRoute({ allowedRole, children }) {
   const { user, loading } = useAuth();
@@ -31,7 +32,7 @@ function RoleProtectedRoute({ allowedRole, children }) {
   if (user.role !== allowedRole) {
     return (
       <Navigate
-        to={user.role === 'chef' ? '/chef/dashboard' : '/'}
+        to={user.role === 'chef' ? '/chef/dashboard' : user.role === 'admin' ? '/admin/dashboard' : '/'}
         replace
       />
     );
@@ -60,6 +61,15 @@ export default function App() {
           />
 
           <Route path="/chef/dashboard" element={<ChefDashboardPage />} />
+
+          <Route
+            path="/admin/dashboard"
+            element={
+              <RoleProtectedRoute allowedRole="admin">
+                <AdminDashboardPage />
+              </RoleProtectedRoute>
+            }
+          />
 
           <Route
             path="/plans"

@@ -103,6 +103,13 @@ export default function Navbar() {
                   >
                     My Orders
                   </Link>
+                ) : user?.role === 'admin' ? (
+                  <Link
+                    to="/admin/dashboard"
+                    className="text-sm font-medium text-[#6F4E37] hover:text-[#583C29]"
+                  >
+                    Admin Dashboard
+                  </Link>
                 ) : null}
 
                 <span className="text-sm font-medium text-[#6F4E37]">
@@ -223,6 +230,14 @@ export default function Navbar() {
                       className="rounded-xl px-3 py-2.5 text-sm font-medium text-[#6F4E37] hover:bg-[#F7F3EC]"
                     >
                       My Orders
+                    </Link>
+                  ) : user?.role === 'admin' ? (
+                    <Link
+                      to="/admin/dashboard"
+                      onClick={() => setMobileMenuOpen(false)}
+                      className="rounded-xl px-3 py-2.5 text-sm font-medium text-[#6F4E37] hover:bg-[#F7F3EC]"
+                    >
+                      Admin Dashboard
                     </Link>
                   ) : null}
 
