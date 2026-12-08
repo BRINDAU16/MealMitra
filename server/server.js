@@ -12,6 +12,7 @@ import orderRoutes from './routes/orderRoutes.js';
 import subscriptionRoutes from './routes/subscriptionRoutes.js';
 import uploadRoutes from './routes/uploadRoutes.js';
 import adminRoutes from './routes/adminRoutes.js';
+import paymentRoutes from './routes/paymentRoutes.js';
 
 import {
   notFoundHandler,
@@ -63,6 +64,7 @@ app.use('/api/orders', orderRoutes);
 app.use('/api/subscriptions', subscriptionRoutes);
 app.use('/api/upload', uploadRoutes);
 app.use('/api/admin', adminRoutes);
+app.use('/api/payments', paymentRoutes);
 
 // 404 and centralized error handling
 app.use(notFoundHandler);
