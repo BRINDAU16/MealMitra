@@ -10,7 +10,7 @@ const statusClasses = {
   rejected: 'bg-red-100 text-red-800',
 };
 
-export default function ChefApplicationsPanel() {
+export default function ChefApplicationsPanel({ onApplicationReviewed }) {
   const [applications, setApplications] = useState([]);
   const [statusFilter, setStatusFilter] = useState('pending');
   const [reloadCount, setReloadCount] = useState(0);
@@ -57,6 +57,7 @@ export default function ChefApplicationsPanel() {
       );
       setMessage(response.data.message || `${application.name} was approved.`);
       setReloadCount((count) => count + 1);
+      onApplicationReviewed?.();
     } catch (err) {
       setError(err.response?.data?.message || 'Could not approve this application.');
     } finally {
@@ -82,6 +83,7 @@ export default function ChefApplicationsPanel() {
       setRejectingId(null);
       setRejectNote('');
       setReloadCount((count) => count + 1);
+      onApplicationReviewed?.();
     } catch (err) {
       setError(err.response?.data?.message || 'Could not reject this application.');
     } finally {

@@ -70,6 +70,19 @@ export default function AdminDashboardPage() {
     }
   };
 
+  const refreshPendingApplications = async () => {
+    try {
+      const response = await api.get('/admin/chef-applications', {
+        params: { status: 'pending' },
+      });
+      setPendingApplications(
+        response.data.count ?? response.data.applications?.length ?? 0
+      );
+    } catch (err) {
+      setError(err.response?.data?.message || 'Could not refresh pending applications.');
+    }
+  };
+
   useEffect(() => {
     loadDashboard();
   }, []);
@@ -296,7 +309,9 @@ export default function AdminDashboardPage() {
         </section>
       )}
 
-      {activeTab === 'Chef Applications' && <ChefApplicationsPanel />}
+      {activeTab === 'Chef Applications' && (
+        <ChefApplicationsPanel onApplicationReviewed={refreshPendingApplications} />
+      )}
     </div>
   );
 }
