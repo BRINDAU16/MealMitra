@@ -7,7 +7,7 @@ import { useAuth } from '../context/AuthContext';
 export default function MealsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const { user, isCustomer } = useAuth();
 
   const [meals, setMeals] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -27,7 +27,7 @@ export default function MealsPage() {
   const category = searchParams.get('category') || '';
   const dietType = searchParams.get('dietType') || '';
 
-  const canAddToCart = !user || user.role === 'customer';
+  const canAddToCart = !user || isCustomer;
 
   useEffect(() => {
     setSearch(searchParams.get('search') || '');

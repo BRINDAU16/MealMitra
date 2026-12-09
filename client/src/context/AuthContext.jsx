@@ -1,5 +1,6 @@
-import { createContext, useContext, useEffect, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import api from '../services/api';
+import { hasChefAccess, hasCustomerAccess } from '../utils/auth';
 
 // Create the authentication context
 const AuthContext = createContext(null);
@@ -27,7 +28,7 @@ export function AuthProvider({ children }) {
       try {
         const response = await api.get('/auth/me');
         setUser(response.data.user);
-      } catch (error) {
+      } catch {
         localStorage.removeItem('mealmitra_token');
         setUser(null);
       } finally {
@@ -56,6 +57,12 @@ export function AuthProvider({ children }) {
     return response.data;
   };
 
+  const refreshUser = useCallback(async () => {
+    const response = await api.get('/auth/me');
+    setUser(response.data.user);
+    return response.data.user;
+  }, []);
+
   // Log out the current user
   const logout = async () => {
     try {
@@ -71,9 +78,12 @@ export function AuthProvider({ children }) {
     user,
     loading,
     isAuthenticated: Boolean(user),
+    isChef: hasChefAccess(user),
+    isCustomer: hasCustomerAccess(user),
     register,
     login,
     logout,
+    refreshUser,
   };
 
   return (

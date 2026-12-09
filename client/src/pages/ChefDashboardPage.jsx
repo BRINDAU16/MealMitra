@@ -12,7 +12,7 @@ const DAYS = [
 const formatPrice = (price) => Number(price || 0).toLocaleString('en-IN');
 
 export default function ChefDashboardPage() {
-  const { user, loading, isAuthenticated } = useAuth();
+  const { user, loading, isAuthenticated, isChef } = useAuth();
 
   const [meals, setMeals] = useState([]);
   const [mealsLoading, setMealsLoading] = useState(true);
@@ -259,11 +259,11 @@ export default function ChefDashboardPage() {
       }
     };
 
-    if (isAuthenticated && user?.role === 'chef') {
+    if (isAuthenticated && isChef) {
       fetchMeals();
       fetchOrders();
     }
-  }, [isAuthenticated, user]);
+  }, [isAuthenticated, isChef, user]);
 
   if (loading) {
     return <p className="text-center py-12">Loading...</p>;
@@ -273,7 +273,7 @@ export default function ChefDashboardPage() {
     return <Navigate to="/login" replace />;
   }
 
-  if (user.role !== 'chef') {
+  if (!isChef) {
     return <Navigate to="/" replace />;
   }
 

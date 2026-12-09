@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Mail, Lock, LogIn } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { hasChefAccess } from '../utils/auth';
 
 export default function LoginPage() {
   const navigate = useNavigate();
@@ -33,14 +34,23 @@ export default function LoginPage() {
     try {
       setLoading(true);
 
-      await login({
+      const data = await login({
         email: formData.email,
         password: formData.password,
       });
 
-      const redirectTo = location.state?.from || '/';
+      const { user } = data;
+      const redirectTo =
+        user.role === 'admin'
+          ? '/admin/dashboard'
+          : hasChefAccess(user)
+            ? '/chef/dashboard'
+            : ['pending', 'rejected'].includes(user.chefProfile?.applicationStatus)
+              ? '/chef/application'
+              : location.state?.from || '/';
 
-      navigate(redirectTo, { replace: true });    } catch (err) {
+      navigate(redirectTo, { replace: true });
+    } catch (err) {
       setError(
         err.response?.data?.message || 'Login failed. Please try again.'
       );

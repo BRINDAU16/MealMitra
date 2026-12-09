@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import api from '../services/api';
+import ChefApplicationsPanel from '../components/ChefApplicationsPanel';
 
-const tabs = ['Overview', 'Chefs', 'Users', 'Orders', 'Subscriptions'];
+const tabs = ['Overview', 'Chefs', 'Chef Applications', 'Users', 'Orders', 'Subscriptions'];
 
 const formatDate = (date) => date
   ? new Date(date).toLocaleDateString('en-IN')
@@ -40,6 +41,7 @@ export default function AdminDashboardPage() {
   const [users, setUsers] = useState([]);
   const [orders, setOrders] = useState([]);
   const [subscriptions, setSubscriptions] = useState([]);
+  const [pendingApplications, setPendingApplications] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
@@ -47,11 +49,12 @@ export default function AdminDashboardPage() {
   const loadDashboard = async () => {
     try {
       setError('');
-      const [summaryRes, usersRes, ordersRes, subscriptionsRes] = await Promise.all([
+      const [summaryRes, usersRes, ordersRes, subscriptionsRes, applicationsRes] = await Promise.all([
         api.get('/admin/summary'),
         api.get('/admin/users'),
         api.get('/admin/orders'),
         api.get('/admin/subscriptions'),
+        api.get('/admin/chef-applications', { params: { status: 'pending' } }),
       ]);
 
       setSummary(summaryRes.data.summary || {});
@@ -59,6 +62,7 @@ export default function AdminDashboardPage() {
       setUsers(usersRes.data.users || []);
       setOrders(ordersRes.data.orders || []);
       setSubscriptions(subscriptionsRes.data.subscriptions || []);
+      setPendingApplications(applicationsRes.data.count ?? applicationsRes.data.applications?.length ?? 0);
     } catch (err) {
       setError(err.response?.data?.message || 'Could not load the admin dashboard.');
     } finally {
@@ -151,6 +155,7 @@ export default function AdminDashboardPage() {
             <StatCard title="Total orders" value={summary.orders} />
             <StatCard title="Subscriptions" value={summary.subscriptions} />
             <StatCard title="Chef approvals pending" value={summary.pendingChefs} />
+            <StatCard title="Chef applications pending" value={pendingApplications} />
           </div>
 
           <section className="mt-8 rounded-xl border border-[#E8DFD1] bg-white p-5">
@@ -290,6 +295,8 @@ export default function AdminDashboardPage() {
           </div>
         </section>
       )}
+
+      {activeTab === 'Chef Applications' && <ChefApplicationsPanel />}
     </div>
   );
 }
