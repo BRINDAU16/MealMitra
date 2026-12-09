@@ -25,6 +25,11 @@
 
 import Meal from '../models/Meal.js';
 
+// Public meal responses may include chef profile details, but must never
+// include private application data such as the FSSAI licence number.
+const PUBLIC_CHEF_FIELDS =
+  'name chefProfile.kitchenName chefProfile.bio chefProfile.cuisineSpecialties chefProfile.serviceAreas chefProfile.averageRating chefProfile.totalRatings chefProfile.isVerified';
+
 // ---------------------------------------------------------------------------
 // Private helper: check that the logged-in chef owns this meal.
 //
@@ -142,7 +147,7 @@ export const getMeals = async (req, res, next) => {
     // .sort({ createdAt: -1 }) shows newest meals first
     // When a text search is active, we sort by relevance score instead
     const query = Meal.find(filter)
-      .populate('chef', 'name chefProfile')
+      .populate('chef', PUBLIC_CHEF_FIELDS)
       .limit(limit);
 
     // Sort by text score when searching, otherwise by newest first
@@ -184,7 +189,7 @@ export const getMealById = async (req, res, next) => {
     const meal = await Meal.findOne({
       _id:      req.params.id,
       isActive: true,
-    }).populate('chef', 'name chefProfile');
+    }).populate('chef', PUBLIC_CHEF_FIELDS);
 
     if (!meal) {
       return res.status(404).json({
