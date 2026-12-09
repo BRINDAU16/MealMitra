@@ -14,6 +14,11 @@ import uploadRoutes from './routes/uploadRoutes.js';
 import adminRoutes from './routes/adminRoutes.js';
 
 import {
+  publicChefRoutes,
+  adminChefRoutes,
+} from './routes/chefApplicationRoutes.js';
+
+import {
   notFoundHandler,
   errorHandler,
 } from './middleware/errorMiddleware.js';
@@ -62,7 +67,13 @@ app.use('/api/cart', cartRoutes);
 app.use('/api/orders', orderRoutes);
 app.use('/api/subscriptions', subscriptionRoutes);
 app.use('/api/upload', uploadRoutes);
+
+// Admin dashboard routes
 app.use('/api/admin', adminRoutes);
+
+// Chef application routes
+app.use('/api/chef-applications', publicChefRoutes);
+app.use('/api/admin/chef-applications', adminChefRoutes);
 
 // 404 and centralized error handling
 app.use(notFoundHandler);
