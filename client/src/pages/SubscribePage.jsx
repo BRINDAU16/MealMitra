@@ -23,7 +23,7 @@ const weekDays = [
 
 export default function SubscribePage() {
   const navigate = useNavigate();
-  const { user, isAuthenticated } = useAuth();
+  const { user, isAuthenticated, isCustomer, isChef } = useAuth();
 
   const today = new Date();
   const todayString = [
@@ -93,7 +93,7 @@ export default function SubscribePage() {
     setError('');
     setSuccess('');
 
-    if (!isAuthenticated || user?.role !== 'customer') {
+    if (!isAuthenticated || !isCustomer) {
       navigate('/login');
       return;
     }
@@ -155,7 +155,7 @@ export default function SubscribePage() {
       setSubmitting(false);
     }
   };
-if (!isAuthenticated || user?.role !== 'customer') {
+if (!isAuthenticated || !isCustomer) {
   return (
     <div className="max-w-4xl mx-auto px-4 py-10">
       <div className="text-center mb-10">
@@ -207,7 +207,7 @@ if (!isAuthenticated || user?.role !== 'customer') {
             <button
               onClick={() =>
               navigate(
-                user?.role === 'chef'
+                isChef
                   ? '/chef/dashboard'
                   : '/login',
                 { state: { from: '/subscribe' } }
@@ -215,7 +215,7 @@ if (!isAuthenticated || user?.role !== 'customer') {
             }
               className="mt-6 w-full bg-orange-600 hover:bg-orange-700 text-white font-semibold py-3 rounded-lg"
             >
-              {user?.role === 'chef'
+              {isChef
                 ? 'Chef Dashboard'
                 : 'Login to Subscribe'}
             </button>

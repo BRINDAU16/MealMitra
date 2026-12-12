@@ -3,6 +3,7 @@ import Order from '../models/Order.js';
 import Cart from '../models/Cart.js';
 import Meal from '../models/Meal.js';
 import User from '../models/User.js';
+import { isApprovedChef } from '../middleware/authMiddleware.js';
 
 // Place an order using the logged-in customer's cart
 
@@ -30,11 +31,10 @@ export const placeOrder = async (req, res, next) => {
       }
     }
 
-    const validPaymentMethods = [
-      'cod', 'upi', 'card', 'netbanking', 'wallet',
-    ];
-
-    if (!validPaymentMethods.includes(paymentMethod)) {
+    // Online payments must use the dedicated server-verified Razorpay flow.
+    // This endpoint is intentionally COD-only so a client cannot submit an
+    // unpaid placeholder payment method and create a fulfillable order.
+    if (paymentMethod !== 'cod') {
       return res.status(400).json({
         success: false,
         message: 'Invalid payment method',
@@ -62,13 +62,9 @@ export const placeOrder = async (req, res, next) => {
       });
     }
 
-    const chef = await User.findOne({
-      _id: chefId,
-      role: 'chef',
-      isActive: true,
-    });
+    const chef = await User.findOne({ _id: chefId, isActive: true });
 
-    if (!chef || chef.chefProfile?.isAcceptingOrders === false) {
+    if (!isApprovedChef(chef) || chef.chefProfile?.isAcceptingOrders === false) {
       return res.status(400).json({
         success: false,
         message: 'This chef is currently not accepting orders',
@@ -264,7 +260,13 @@ export const getOrderById = async (req, res, next) => {
 // Get orders assigned to the logged-in chef
 export const getChefOrders = async (req, res, next) => {
   try {
-    const orders = await Order.find({ chef: req.user._id })
+    const orders = await Order.find({
+      chef: req.user._id,
+      $or: [
+        { 'payment.method': { $ne: 'razorpay' } },
+        { 'payment.method': 'razorpay', 'payment.status': 'paid' },
+      ],
+    })
       .populate('customer', 'name email phone')
       .sort({ createdAt: -1 });
 
@@ -330,13 +332,42 @@ export const updateOrderStatus = async (req, res, next) => {
       });
     }
 
-    order.status = status;
-    await order.save();
+    if (order.payment?.method === 'razorpay' && order.payment.status !== 'paid') {
+      return res.status(409).json({
+        success: false,
+        message: 'Online orders can only be confirmed after payment is captured.',
+      });
+    }
+
+    // Guard the transition against concurrent status/payment changes.
+    const updateFilter = {
+      _id: order._id,
+      status: order.status,
+      $or: [
+        { 'payment.method': { $ne: 'razorpay' } },
+        { 'payment.method': 'razorpay', 'payment.status': 'paid' },
+      ],
+    };
+    const updatedOrder = await Order.findOneAndUpdate(
+      updateFilter,
+      {
+        $set: { status },
+        $push: { statusHistory: { status, changedAt: new Date() } },
+      },
+      { new: true, runValidators: true }
+    );
+
+    if (!updatedOrder) {
+      return res.status(409).json({
+        success: false,
+        message: 'Order status or payment changed. Refresh and try again.',
+      });
+    }
 
     res.status(200).json({
       success: true,
       message: 'Order status updated successfully',
-      order,
+      order: updatedOrder,
     });
   } catch (error) {
     next(error);
@@ -355,6 +386,13 @@ export const cancelOrder = async (req, res, next) => {
       return res.status(404).json({
         success: false,
         message: 'Order not found',
+      });
+    }
+
+    if (order.payment?.method === 'razorpay' && order.payment.status === 'paid') {
+      return res.status(409).json({
+        success: false,
+        message: 'Paid online orders require refund handling before cancellation. Please contact support.',
       });
     }
 

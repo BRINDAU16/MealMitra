@@ -1,6 +1,38 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import api from '../services/api';
+import {
+  createCheckoutFingerprint,
+  confirmRazorpayPayment,
+  createCodOrder,
+  createRazorpayOptions,
+  createRazorpayOrder,
+  getOrCreateIdempotencyKey,
+  paymentErrorMessage,
+} from '../utils/razorpayCheckout';
+
+let razorpayScriptPromise;
+
+function loadRazorpayScript() {
+  if (window.Razorpay) return Promise.resolve(true);
+  if (razorpayScriptPromise) return razorpayScriptPromise;
+
+  razorpayScriptPromise = new Promise((resolve) => {
+    const existingScript = document.querySelector('script[data-mealmitra-razorpay]');
+    const script = existingScript || document.createElement('script');
+    script.src = 'https://checkout.razorpay.com/v1/checkout.js';
+    script.async = true;
+    script.dataset.mealmitraRazorpay = 'true';
+    script.onload = () => resolve(Boolean(window.Razorpay));
+    script.onerror = () => resolve(false);
+    if (!existingScript) document.body.appendChild(script);
+  }).then((loaded) => {
+    if (!loaded) razorpayScriptPromise = null;
+    return loaded;
+  });
+
+  return razorpayScriptPromise;
+}
 
 function CheckoutPage() {
   const navigate = useNavigate();
@@ -9,6 +41,14 @@ function CheckoutPage() {
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+  const [paymentMessage, setPaymentMessage] = useState('');
+  const [paymentStatus, setPaymentStatus] = useState('idle');
+  const [activeCheckout, setActiveCheckout] = useState(null);
+  const [pendingVerification, setPendingVerification] = useState(null);
+  const [razorpayOpen, setRazorpayOpen] = useState(false);
+  const requestInFlight = useRef(false);
+  const verificationInFlight = useRef(false);
+  const activeCheckoutRef = useRef(null);
 
   const [address, setAddress] = useState({
     fullName: '',
@@ -64,25 +104,129 @@ function CheckoutPage() {
   const handlePlaceOrder = async (e) => {
     e.preventDefault();
     setError('');
+    setPaymentMessage('');
+
+    if (pendingVerification) {
+      await retryVerification();
+      return;
+    }
+    if (requestInFlight.current) return;
 
     try {
+      requestInFlight.current = true;
       setSubmitting(true);
 
-      const response = await api.post('/orders', {
-        deliveryAddress: address,
-        paymentMethod,
-      });
+      if (paymentMethod === 'cod') {
+        const response = await createCodOrder(api, address);
 
-      navigate('/order-success', {
-        state: { orders: response.data.orders },
-      });
+        navigate('/order-success', {
+          state: { orders: response.data.orders },
+        });
+        return;
+      }
+
+      setPaymentStatus('creating');
+      setPaymentMessage('Preparing your secure Razorpay checkout…');
+      const fingerprint = await createCheckoutFingerprint(address, items);
+      const idempotencyKey = getOrCreateIdempotencyKey(fingerprint);
+      const response = await createRazorpayOrder(api, address, idempotencyKey);
+      const checkout = response.data;
+
+      if (
+        !checkout?.success ||
+        !checkout.keyId ||
+        !checkout.razorpayOrderId ||
+        !Number.isSafeInteger(checkout.amount) ||
+        checkout.currency !== 'INR'
+      ) {
+        throw new Error('The server returned incomplete Razorpay checkout details. Please retry.');
+      }
+
+      setActiveCheckout(checkout);
+      activeCheckoutRef.current = checkout;
+      const scriptLoaded = await loadRazorpayScript();
+      if (!scriptLoaded || !window.Razorpay) {
+        throw new Error('Razorpay Checkout could not load. Your checkout is saved; retry to continue.');
+      }
+
+      const razorpay = new window.Razorpay(createRazorpayOptions({
+        checkout,
+        address,
+        onSuccess: (payment) => handleRazorpaySuccess(payment),
+        onDismiss: () => {
+          setRazorpayOpen(false);
+          setPaymentStatus('dismissed');
+          setPaymentMessage('Payment window closed. No payment was marked successful. You can retry this checkout.');
+        },
+      }));
+
+      razorpay.on('payment.failed', (event) => handleRazorpayFailure(event, checkout));
+      setPaymentStatus('checkout-open');
+      setPaymentMessage('Complete payment in the Razorpay window.');
+      setRazorpayOpen(true);
+      razorpay.open();
     } catch (err) {
-      setError(
-        err.response?.data?.message || 'Unable to place your order.'
-      );
+      setRazorpayOpen(false);
+      setError(paymentErrorMessage(err));
+      setPaymentStatus('retryable');
     } finally {
+      requestInFlight.current = false;
       setSubmitting(false);
     }
+  };
+
+  const verifyPayment = async (payment) => {
+    if (verificationInFlight.current) return;
+    verificationInFlight.current = true;
+    setPaymentStatus('verifying');
+    setPaymentMessage('Payment received. Waiting for MealMitra to verify it securely…');
+    setError('');
+
+    try {
+      const result = await confirmRazorpayPayment(api, activeCheckoutRef.current, payment, () => {});
+      setPendingVerification(null);
+      setPaymentStatus('verified');
+      navigate('/order-success', { state: { orders: result.orders } });
+    } catch (verificationError) {
+      setPendingVerification(payment);
+      setPaymentStatus('verification-needed');
+      setError(paymentErrorMessage(verificationError));
+      setPaymentMessage('Your order will show as successful only after the server confirms payment. Retry verification below.');
+    } finally {
+      verificationInFlight.current = false;
+    }
+  };
+
+  const handleRazorpaySuccess = (payment) => {
+    setRazorpayOpen(false);
+    setPendingVerification(payment);
+    return verifyPayment(payment);
+  };
+
+  const handleRazorpayFailure = async (event, checkout) => {
+    setRazorpayOpen(false);
+    const metadata = event?.error?.metadata || {};
+    const paymentId = metadata.payment_id;
+    const orderId = metadata.order_id || checkout.razorpayOrderId;
+    setPaymentStatus('failed');
+    setError(event?.error?.description || 'Razorpay reported that this payment attempt failed.');
+    setPaymentMessage('Your order remains unpaid. You can retry using the same checkout.');
+
+    if (paymentId && orderId === checkout.razorpayOrderId) {
+      try {
+        await api.post('/payments/razorpay/failed', {
+          razorpayOrderId: orderId,
+          razorpayPaymentId: paymentId,
+        });
+      } catch {
+        // Failure callbacks never mark an order paid; retry remains safe.
+      }
+    }
+  };
+
+  const retryVerification = async () => {
+    if (!pendingVerification || verificationInFlight.current) return;
+    await verifyPayment(pendingVerification);
   };
 
   if (loading) {
@@ -123,6 +267,16 @@ function CheckoutPage() {
           </p>
         )}
 
+        {paymentMessage && (
+          <p
+            role="status"
+            aria-live="polite"
+            className={`p-3 rounded-lg mb-5 ${paymentStatus === 'verified' ? 'bg-green-100 text-green-800' : 'bg-orange-100 text-orange-800'}`}
+          >
+            {paymentMessage}
+          </p>
+        )}
+
         <form onSubmit={handlePlaceOrder}>
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
 
@@ -156,6 +310,7 @@ function CheckoutPage() {
                         value={address[field.name]}
                         onChange={handleAddressChange}
                         required={field.required}
+                        disabled={Boolean(activeCheckout || pendingVerification)}
                         maxLength={
                           field.name === 'phone' ? 10 :
                           field.name === 'pincode' ? 6 : undefined
@@ -176,10 +331,7 @@ function CheckoutPage() {
                 <div className="space-y-3">
                   {[
                     { value: 'cod', label: 'Cash on Delivery' },
-                    { value: 'upi', label: 'UPI' },
-                    { value: 'card', label: 'Credit / Debit Card' },
-                    { value: 'netbanking', label: 'Net Banking' },
-                    { value: 'wallet', label: 'Wallet' },
+                    { value: 'razorpay', label: 'Pay online with Razorpay' },
                   ].map((method) => (
                     <label
                       key={method.value}
@@ -191,6 +343,7 @@ function CheckoutPage() {
                         value={method.value}
                         checked={paymentMethod === method.value}
                         onChange={(e) => setPaymentMethod(e.target.value)}
+                        disabled={Boolean(activeCheckout || pendingVerification)}
                       />
                       {method.label}
                     </label>
@@ -198,9 +351,13 @@ function CheckoutPage() {
                 </div>
 
                 <p className="text-sm text-gray-500 mt-4">
-                  Online payment options are currently demo selections.
-                  No actual payment will be processed.
+                  Razorpay payments are verified by MealMitra before an order is marked successful.
                 </p>
+                {activeCheckout && paymentStatus !== 'verified' && (
+                  <p className="text-xs text-gray-500 mt-2">
+                    Secure checkout total: ₹{(activeCheckout.amount / 100).toFixed(2)} INR
+                  </p>
+                )}
               </div>
             </div>
 
@@ -289,10 +446,18 @@ function CheckoutPage() {
 
               <button
                 type="submit"
-                disabled={submitting}
+                disabled={submitting || verificationInFlight.current || razorpayOpen}
                 className="w-full bg-orange-600 hover:bg-orange-700 disabled:bg-gray-400 text-white py-3 rounded-xl font-semibold mt-6 transition"
               >
-                {submitting ? 'Placing Order...' : 'Place Order'}
+                {submitting
+                  ? 'Preparing checkout...'
+                  : pendingVerification
+                    ? 'Retry Payment Verification'
+                    : paymentMethod === 'cod'
+                      ? 'Place COD Order'
+                      : activeCheckout && ['dismissed', 'failed', 'retryable'].includes(paymentStatus)
+                        ? 'Retry Razorpay Payment'
+                        : 'Continue to Razorpay'}
               </button>
 
               <Link

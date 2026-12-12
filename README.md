@@ -4,38 +4,54 @@
 
 MealMitra is a full-stack MERN application that connects customers with local home chefs, making affordable, home-cooked meals accessible to students and working professionals living away from home.
 
-The platform allows customers to explore meals, place orders, manage subscriptions, track deliveries, and share reviews. Home chefs can manage their meals and incoming orders through their dashboard.
+Customers can explore homemade meals, place orders, manage meal subscriptions, track orders, and share reviews. Home chefs can manage their meals and incoming orders, while administrators oversee platform operations and chef applications.
 
-## Live Application
+## Live Demo
 
 - **Frontend:** https://mealmitra-frontend.onrender.com
 - **Backend API:** https://mealmitra-backend-64n0.onrender.com
 - **API Health Check:** https://mealmitra-backend-64n0.onrender.com/api/health
 
-## Features
+*Note: The hosted application may not always reflect the latest changes on the development branch.*
+
+## Key Features
 
 ### Customer
-- User registration and login with JWT authentication
-- Browse available meals and explore food categories
-- View meal details, prices, and availability
-- Add meals to cart and manage quantities
-- Place orders and view order history
-- Track order status and cancel eligible orders
-- Subscribe to meal plans
-- Pause, resume, skip, and cancel subscriptions
-- Submit ratings and reviews for delivered orders
-- View genuine customer reviews on the homepage
+- User registration and login with JWT authentication.
+- Browse meals and filter by food categories, cuisine, and dietary preferences.
+- View meal details, pricing, and availability.
+- Add meals to the cart and manage quantities.
+- Place orders using Cash on Delivery or Razorpay Test Mode.
+- View order history and track order status.
+- Cancel eligible orders.
+- Subscribe to daily, weekly, and monthly meal plans.
+- Pause, resume, skip, and cancel subscriptions.
+- Submit ratings and reviews for delivered orders.
+- View customer reviews on the homepage.
+- Apply to become a home chef.
 
 ### Home Chef
-- Dedicated chef dashboard
-- Add, update, and manage meals
-- View and manage incoming orders
-- Update order statuses
-- Manage meal availability
+- Dedicated chef dashboard.
+- Add, update, and manage meals.
+- Manage meal availability.
+- View incoming customer orders.
+- Update order statuses.
+- Access customer and order information relevant to their meals.
 
 ### Admin
-- Role-based access control
-- Dedicated admin functionality
+- Dedicated admin dashboard.
+- Manage users and platform operations.
+- Manage meal and order information.
+- Review and approve or reject home chef applications.
+
+### Payments
+- Cash on Delivery (COD) support.
+- Razorpay Test Mode integration for online order payments.
+- Server-side payment signature verification.
+- Payment status verification before confirming successful online checkout.
+- Idempotency handling to help prevent duplicate payment-order creation.
+
+**Payment note:** Razorpay is configured for testing and academic demonstration. Live payments, automated payment reconciliation, and refund processing are not yet production-ready. Do not use live payment credentials with this version.
 
 ## Technology Stack
 
@@ -50,6 +66,8 @@ The platform allows customers to explore meals, place orders, manage subscriptio
 | Database | MongoDB, MongoDB Atlas |
 | ODM | Mongoose |
 | Authentication | JSON Web Tokens (JWT), bcryptjs |
+| Image Storage | Cloudinary |
+| Payment Gateway | Razorpay (Test Mode) |
 | Deployment | Render |
 
 ## Project Structure
@@ -58,11 +76,12 @@ The platform allows customers to explore meals, place orders, manage subscriptio
 MealMitra/
 ├── client/
 │   ├── public/
-│   └── src/
-│       ├── components/
-│       ├── pages/
-│       ├── context/
-│       └── ...
+│   ├── src/
+│   │   ├── components/
+│   │   ├── context/
+│   │   ├── pages/
+│   │   └── utils/
+│   └── tests/
 │
 ├── server/
 │   ├── config/
@@ -70,6 +89,7 @@ MealMitra/
 │   ├── middleware/
 │   ├── models/
 │   ├── routes/
+│   ├── tests/
 │   ├── seed.js
 │   └── server.js
 │
@@ -83,11 +103,13 @@ MealMitra/
 - Node.js and npm
 - MongoDB local installation or a MongoDB Atlas account
 - Git
+- A Cloudinary account for image uploads
+- Razorpay Test Mode credentials for online payment testing
 
 ### 1. Clone the repository
 
 ```bash
-git clone https://github.com/AthenaAjeesh/MealMitra.git
+git clone https://github.com/BRINDAU16/MealMitra.git
 cd MealMitra
 ```
 
@@ -98,14 +120,24 @@ cd server
 npm install
 ```
 
-Create a `.env` file inside the `server/` directory:
+Use `server/.env.example` as a reference and create a `.env` file inside the `server/` directory.
+
+Configure the required environment variables:
 
 ```env
 PORT=5000
 MONGO_URI=your_mongodb_connection_string
 JWT_SECRET=your_secure_jwt_secret
+JWT_EXPIRES_IN=your_jwt_expiry
 NODE_ENV=development
 CLIENT_URL=http://localhost:5173
+
+CLOUDINARY_CLOUD_NAME=your_cloudinary_cloud_name
+CLOUDINARY_API_KEY=your_cloudinary_api_key
+CLOUDINARY_API_SECRET=your_cloudinary_api_secret
+
+RAZORPAY_KEY_ID=your_razorpay_test_key_id
+RAZORPAY_KEY_SECRET=your_razorpay_test_key_secret
 ```
 
 Start the backend:
@@ -143,7 +175,7 @@ The frontend runs at `http://localhost:5173`.
 
 MealMitra uses MongoDB and Mongoose for data storage.
 
-The application includes the following main data models:
+The main data models include:
 
 - User
 - Address
@@ -151,39 +183,67 @@ The application includes the following main data models:
 - Cart
 - Order
 - Subscription
+- PaymentCheckout
 
-The database is configured to work with both a local MongoDB instance and MongoDB Atlas.
+The application supports both a local MongoDB database and MongoDB Atlas.
 
 **Important:** The development seed script is intended only for local development. It clears existing application collections before inserting sample data. Never run it against the production database.
 
 ## Authentication and Security
 
-- JWT-based authentication
-- Password hashing using bcryptjs
-- Role-based route protection
-- Protected customer and chef operations
-- Environment variables for sensitive configuration
-- Server-side validation and error handling
+- JWT-based authentication.
+- Password hashing using bcryptjs.
+- Role-based access control and protected routes.
+- Server-side input validation.
+- Customer and chef capability checks.
+- Environment variables for sensitive configuration.
+- Server-side Razorpay payment verification.
+- Payment ownership and amount validation.
+
+## Testing
+
+The project includes backend and frontend tests covering important application workflows, including authentication, order handling, payment verification, and checkout behaviour.
+
+The latest verification completed successfully:
+
+- **Backend:** 27 tests passed.
+- **Frontend:** 8 tests passed.
+- **Frontend production build:** Successful.
+
+Run the backend tests from the `server/` directory:
+
+```bash
+npm test
+```
+
+Run the frontend tests from the `client/` directory:
+
+```bash
+npm test
+```
 
 ## Deployment
 
-The application is deployed using:
+The application uses:
 
-- **Render:** Frontend and backend hosting
-- **MongoDB Atlas:** Cloud database
+- **Render:** Frontend and backend hosting.
+- **MongoDB Atlas:** Cloud database.
+- **Cloudinary:** Image storage.
+- **Razorpay:** Test Mode online payments.
 
 The frontend communicates with the deployed backend through the configured API URL.
 
 ## Future Enhancements
 
-- Progressive Web App (PWA) support
-- Online payment gateway integration
-- Real-time delivery updates
-- Dedicated mobile application
+- Production-ready payment reconciliation and refund management.
+- Real-time delivery updates.
+- Progressive Web App (PWA) support.
+- Dedicated mobile application.
+- Additional analytics and reporting features.
 
 ## Contributors
 
-Developed as a Full Stack Development mini-project.
+Developed collaboratively as a Full Stack Development mini-project.
 
 ## License
 

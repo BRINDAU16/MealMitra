@@ -241,9 +241,7 @@ export default function HomePage() {
   const [customerReviews, setCustomerReviews] = useState([]);
 
   const navigate = useNavigate();
-  const { user } = useAuth();
-
-  const isChef = user?.role === 'chef';
+  const { user, isChef } = useAuth();
 
   // Automatically change the hero banner every 5 seconds
   useEffect(() => {

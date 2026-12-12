@@ -17,6 +17,9 @@ import TrackOrderPage from './pages/TrackOrderPage';
 import SubscribePage from './pages/SubscribePage';
 import MySubscriptionsPage from './pages/MySubscriptionsPage';
 import AdminDashboardPage from './pages/AdminDashboardPage';
+import ChefApplicationPage from './pages/ChefApplicationPage';
+import ChefApplicationStatusPage from './pages/ChefApplicationStatusPage';
+import { hasChefAccess, hasCustomerAccess } from './utils/auth';
 
 function RoleProtectedRoute({ allowedRole, children }) {
   const { user, loading } = useAuth();
@@ -29,10 +32,29 @@ function RoleProtectedRoute({ allowedRole, children }) {
     return <Navigate to="/login" replace />;
   }
 
-  if (user.role !== allowedRole) {
+  const allowed =
+    allowedRole === 'admin'
+      ? user.role === 'admin'
+      : allowedRole === 'chef'
+        ? hasChefAccess(user)
+        : allowedRole === 'customer'
+          ? hasCustomerAccess(user)
+          : user.role === allowedRole;
+
+  if (!allowed) {
     return (
       <Navigate
-        to={user.role === 'chef' ? '/chef/dashboard' : user.role === 'admin' ? '/admin/dashboard' : '/'}
+        to={
+          user.role === 'admin'
+            ? '/admin/dashboard'
+            : hasChefAccess(user)
+              ? '/chef/dashboard'
+              : allowedRole === 'chef'
+                ? user.chefProfile?.applicationStatus
+                  ? '/chef/application'
+                  : '/chef/apply'
+                : '/'
+        }
         replace
       />
     );
@@ -60,7 +82,31 @@ export default function App() {
             }
           />
 
-          <Route path="/chef/dashboard" element={<ChefDashboardPage />} />
+          <Route
+            path="/chef/dashboard"
+            element={
+              <RoleProtectedRoute allowedRole="chef">
+                <ChefDashboardPage />
+              </RoleProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/chef/apply"
+            element={
+              <RoleProtectedRoute allowedRole="customer">
+                <ChefApplicationPage />
+              </RoleProtectedRoute>
+            }
+          />
+          <Route
+            path="/chef/application"
+            element={
+              <RoleProtectedRoute allowedRole="customer">
+                <ChefApplicationStatusPage />
+              </RoleProtectedRoute>
+            }
+          />
 
           <Route
             path="/admin/dashboard"

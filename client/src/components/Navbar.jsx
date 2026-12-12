@@ -21,12 +21,11 @@ const navLinks = [
 export default function Navbar() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  const { user, isAuthenticated, loading, logout } = useAuth();
+  const { user, isAuthenticated, isChef, isCustomer, loading, logout } = useAuth();
   const navigate = useNavigate();
 
-  const isChef = user?.role === 'chef';
-  const isCustomer = user?.role === 'customer';
   const showCart = !isAuthenticated || isCustomer;
+  const applicationStatus = user?.chefProfile?.applicationStatus;
 
   const linkClasses = ({ isActive }) =>
     `text-sm font-medium transition-colors duration-150 ${
@@ -89,28 +88,50 @@ export default function Navbar() {
           {!loading && (
             isAuthenticated ? (
               <>
-                {isChef ? (
+                {isChef && (
                   <Link
                     to="/chef/dashboard"
                     className="text-sm font-medium text-[#6F4E37] hover:text-[#583C29]"
                   >
                     Chef Dashboard
                   </Link>
-                ) : isCustomer ? (
+                )}
+                {isCustomer && (
                   <Link
                     to="/my-orders"
                     className="text-sm font-medium text-[#6F4E37] hover:text-[#583C29]"
                   >
                     My Orders
                   </Link>
-                ) : user?.role === 'admin' ? (
+                )}
+                {isCustomer && applicationStatus === 'pending' && (
+                  <Link to="/chef/application" className="text-sm font-medium text-[#6F4E37] hover:text-[#583C29]">
+                    Application Status
+                  </Link>
+                )}
+                {isCustomer && applicationStatus === 'rejected' && (
+                  <>
+                    <Link to="/chef/application" className="text-sm font-medium text-[#6F4E37] hover:text-[#583C29]">
+                      Application Status
+                    </Link>
+                    <Link to="/chef/apply" className="text-sm font-medium text-[#6F4E37] hover:text-[#583C29]">
+                      Reapply as Chef
+                    </Link>
+                  </>
+                )}
+                {isCustomer && !isChef && !applicationStatus && (
+                  <Link to="/chef/apply" className="text-sm font-medium text-[#6F4E37] hover:text-[#583C29]">
+                    Become a Chef
+                  </Link>
+                )}
+                {user?.role === 'admin' && (
                   <Link
                     to="/admin/dashboard"
                     className="text-sm font-medium text-[#6F4E37] hover:text-[#583C29]"
                   >
                     Admin Dashboard
                   </Link>
-                ) : null}
+                )}
 
                 <span className="text-sm font-medium text-[#6F4E37]">
                   Welcome, {user.name}
@@ -215,7 +236,7 @@ export default function Navbar() {
             {!loading && (
               isAuthenticated ? (
                 <>
-                  {isChef ? (
+                  {isChef && (
                     <Link
                       to="/chef/dashboard"
                       onClick={() => setMobileMenuOpen(false)}
@@ -223,7 +244,8 @@ export default function Navbar() {
                     >
                       Chef Dashboard
                     </Link>
-                  ) : isCustomer ? (
+                  )}
+                  {isCustomer && (
                     <Link
                       to="/my-orders"
                       onClick={() => setMobileMenuOpen(false)}
@@ -231,7 +253,28 @@ export default function Navbar() {
                     >
                       My Orders
                     </Link>
-                  ) : user?.role === 'admin' ? (
+                  )}
+                  {isCustomer && applicationStatus === 'pending' && (
+                    <Link to="/chef/application" onClick={() => setMobileMenuOpen(false)} className="rounded-xl px-3 py-2.5 text-sm font-medium text-[#6F4E37] hover:bg-[#F7F3EC]">
+                      Application Status
+                    </Link>
+                  )}
+                  {isCustomer && applicationStatus === 'rejected' && (
+                    <>
+                      <Link to="/chef/application" onClick={() => setMobileMenuOpen(false)} className="rounded-xl px-3 py-2.5 text-sm font-medium text-[#6F4E37] hover:bg-[#F7F3EC]">
+                        Application Status
+                      </Link>
+                      <Link to="/chef/apply" onClick={() => setMobileMenuOpen(false)} className="rounded-xl px-3 py-2.5 text-sm font-medium text-[#6F4E37] hover:bg-[#F7F3EC]">
+                        Reapply as Chef
+                      </Link>
+                    </>
+                  )}
+                  {isCustomer && !isChef && !applicationStatus && (
+                    <Link to="/chef/apply" onClick={() => setMobileMenuOpen(false)} className="rounded-xl px-3 py-2.5 text-sm font-medium text-[#6F4E37] hover:bg-[#F7F3EC]">
+                      Become a Chef
+                    </Link>
+                  )}
+                  {user?.role === 'admin' && (
                     <Link
                       to="/admin/dashboard"
                       onClick={() => setMobileMenuOpen(false)}
@@ -239,7 +282,7 @@ export default function Navbar() {
                     >
                       Admin Dashboard
                     </Link>
-                  ) : null}
+                  )}
 
                   <div className="rounded-xl bg-[#F7F3EC] px-3 py-3 text-sm font-medium text-[#6F4E37]">
                     Welcome, {user.name}!

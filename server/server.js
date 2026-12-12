@@ -9,9 +9,15 @@ import authRoutes from './routes/authRoutes.js';
 import mealRoutes from './routes/mealRoutes.js';
 import cartRoutes from './routes/cartRoutes.js';
 import orderRoutes from './routes/orderRoutes.js';
+import paymentRoutes from './routes/paymentRoutes.js';
 import subscriptionRoutes from './routes/subscriptionRoutes.js';
 import uploadRoutes from './routes/uploadRoutes.js';
 import adminRoutes from './routes/adminRoutes.js';
+
+import {
+  publicChefRoutes,
+  adminChefRoutes,
+} from './routes/chefApplicationRoutes.js';
 
 import {
   notFoundHandler,
@@ -60,9 +66,16 @@ app.use('/api/auth', authRoutes);
 app.use('/api/meals', mealRoutes);
 app.use('/api/cart', cartRoutes);
 app.use('/api/orders', orderRoutes);
+app.use('/api/payments', paymentRoutes);
 app.use('/api/subscriptions', subscriptionRoutes);
 app.use('/api/upload', uploadRoutes);
+
+// Admin dashboard routes
 app.use('/api/admin', adminRoutes);
+
+// Chef application routes
+app.use('/api/chef-applications', publicChefRoutes);
+app.use('/api/admin/chef-applications', adminChefRoutes);
 
 // 404 and centralized error handling
 app.use(notFoundHandler);
