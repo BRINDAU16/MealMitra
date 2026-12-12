@@ -73,7 +73,7 @@ const paymentSchema = new Schema(
   {
     method: {
       type: String,
-      enum: ['cod', 'upi', 'card', 'netbanking', 'wallet'],
+      enum: ['cod', 'upi', 'card', 'netbanking', 'wallet', 'razorpay'],
       required: true,
     },
     status: {
@@ -83,6 +83,8 @@ const paymentSchema = new Schema(
     },
     // Gateway transaction / UTR reference (populated after payment)
     transactionId: { type: String, trim: true },
+    // Razorpay order associated with this local order (online payments only).
+    gatewayOrderId: { type: String, trim: true, index: true },
     paidAt: { type: Date },
   },
   { _id: false }
